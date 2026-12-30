@@ -3078,6 +3078,7 @@ else {
 }
 if (WEB && matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 600) $("#start p").textContent = "This is the TV screen. To make this phone the remote, open this page on the laptop, press H there, and scan the code.";
 else if (!LINKED) $("#start p").textContent = "Host: press H for your private controls before you start.";
+if (WEB) addEventListener("hashchange", () => location.reload());   // a newly scanned code opened in the same tab
 render(); Net.boot();
 </script>
 </body>
