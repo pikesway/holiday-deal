@@ -2888,7 +2888,7 @@ function keys(e) {
 /* ============================== RELAY (website version) ==============================
    A tiny MQTT client. Messages go through several free public relays at once, so one being down does not matter.
    Everything is AES-GCM encrypted with the key from the QR code; the relays only ever see scrambled bytes on a random topic. */
-const RELAYS = window.__RELAYS || ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+const RELAYS = window.__RELAYS || ["wss://mqtt.eclipseprojects.io:443/mqtt", "wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
 const b64 = { enc: u => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), dec: t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)) };
 function makeRelay(keyText) {
   const TE = new TextEncoder(), TD = new TextDecoder(), self = b64.enc(crypto.getRandomValues(new Uint8Array(9))), handlers = {}, seen = {}, conns = [], onUp = [];
