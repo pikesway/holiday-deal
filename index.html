@@ -130,10 +130,16 @@ button:focus-visible{outline:calc(var(--u)*.35) solid #fff;outline-offset:calc(v
   background:radial-gradient(ellipse 60% 70% at 50% 45%,rgba(255,220,150,.22),transparent 70%),repeating-linear-gradient(90deg,#6d0a10 0,#c3181f calc(var(--u)*2),#a9141b calc(var(--u)*3),#5a070c calc(var(--u)*5))}
 #start.on,#standby.on{display:flex}
 #start h2,#standby h2{font:400 calc(var(--u)*7)/1 var(--disp);text-shadow:0 calc(var(--u)*.4) 0 #3d0408;max-width:14em;text-wrap:balance}
-#start p,#standby p{font-weight:600;font-size:max(15px,calc(var(--u)*2));text-shadow:0 0 calc(var(--u)*.6) #3d0408}
+#start p,#standby p{font-weight:600;font-size:max(15px,calc(var(--u)*2));text-shadow:0 0 calc(var(--u)*.6) #3d0408;max-width:calc(var(--u)*54);text-wrap:balance}
 .remote #set,.remote #start,.remote #standby,.remote #fx,.remote #flash,.remote #gear,.remote #tip,.remote #modal{display:none!important}
 html.remote,.remote body{overflow:auto;height:auto;min-height:100%;background:#fdf6e6}
 #remote{display:none}.remote #remote{display:block}
+/* ---------- pairing code: bottom right until a phone takes the host role ---------- */
+#pair{position:fixed;z-index:41;right:calc(var(--u)*4.6);bottom:calc(var(--u)*1);width:calc(var(--u)*10.4);display:none;text-align:center;background:#fff;color:#1d120a;border-radius:calc(var(--u)*.8);padding:calc(var(--u)*.4);box-shadow:0 0 0 calc(var(--u)*.3) var(--gold),0 calc(var(--u)*.6) calc(var(--u)*1.4) rgba(0,0,0,.5);font-weight:700;font-size:calc(var(--u)*1.3);line-height:1.2}
+#pair.on{display:block}
+#pair.large{width:calc(var(--u)*17);right:calc(var(--u)*2);bottom:calc(var(--u)*2);font-size:calc(var(--u)*1.6)}
+#pair.done{width:auto;padding:calc(var(--u)*1) calc(var(--u)*1.8);background:#0f7a52;color:#fff}
+.remote #pair{display:none!important}
 /* ---------- modal shell ---------- */
 #modal{position:fixed;inset:0;z-index:50;background:rgba(2,12,8,.82);display:none;place-items:center;padding:20px}
 #modal.on{display:grid}
@@ -212,6 +218,7 @@ html.remote,.remote body{overflow:auto;height:auto;min-height:100%;background:#f
 <div id="tip"></div>
 <div id="start"><h2>Let’s Make a Holiday Deal</h2><button class="big gold" id="startFull">Start the show</button><button class="minor" id="startPlain">Start without full screen</button><p>Host: start here so the sound works, then run the game from your phone or press H.</p></div>
 <div id="standby"><h2>The show moved to another screen</h2><button class="big gold" id="takeover">Use this screen instead</button></div>
+<div id="pair" aria-live="polite"></div>
 <div id="remote"></div>
 <button id="gear" aria-label="Host controls"><svg viewBox="0 0 24 24"><rect x="10" y="1" width="4" height="6" rx="1" transform="rotate(0 12 12)"/><rect x="10" y="1" width="4" height="6" rx="1" transform="rotate(45 12 12)"/><rect x="10" y="1" width="4" height="6" rx="1" transform="rotate(90 12 12)"/><rect x="10" y="1" width="4" height="6" rx="1" transform="rotate(135 12 12)"/><rect x="10" y="1" width="4" height="6" rx="1" transform="rotate(180 12 12)"/><rect x="10" y="1" width="4" height="6" rx="1" transform="rotate(225 12 12)"/><rect x="10" y="1" width="4" height="6" rx="1" transform="rotate(270 12 12)"/><rect x="10" y="1" width="4" height="6" rx="1" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="5.6" style="fill:none;stroke:var(--cream);stroke-width:4"/></svg></button>
 <div id="modal" role="dialog" aria-modal="true" aria-label="Host controls"><div id="card"></div></div>
@@ -2796,9 +2803,18 @@ function render() {
 }
 
 /* ============================== HOST PANEL (modal, or private pop-out window) ============================== */
+/* The code shows on the curtain and before each pick, only while no phone is the host, so it never covers the decision buttons. */
+let pairHTML = "";
+function renderPair() {
+  if (REMOTE || !WEB) return; const el = $("#pair"), curtain = $("#start").classList.contains("on"), on = Net.phone();
+  const code = !Net.paired && Net.up() && !modal && !standby && (curtain || G.phase === "PICK_INITIAL"), done = curtain && on && !modal && !standby;
+  const h = code ? qrSVG(Net.link()) + "Host: scan me" : done ? "Host phone connected" : "";
+  el.className = (h ? "on" : "") + (code && curtain ? " large" : "") + (done ? " done" : ""); if (h !== pairHTML) el.innerHTML = pairHTML = h;
+}
 function renderTip() {
+  renderPair();
   const t = $("#tip"), onAir = !$("#start").classList.contains("on");
-  t.textContent = onAir && !muted && !Snd.live ? "Click this screen once to turn on the sound" : LINKED ? (Net.phone() ? "" : "Host: press H to connect your phone") : setupSeen ? "" : "Host: press H to set up";
+  t.textContent = onAir && !muted && !Snd.live ? "Click this screen once to turn on the sound" : LINKED ? (Net.phone() || $("#pair").classList.contains("on") ? "" : Net.paired ? "Host: open the remote on your phone, or press H" : "Host: press H to connect your phone") : setupSeen ? "" : "Host: press H to set up";
 }
 let modal = "", pop = null, popMsg = "";
 function openPop() {
@@ -2850,7 +2866,7 @@ function fill(root, html, scroller) {
   root.innerHTML = root.h = html; scroller.scrollTop = top; if (id && /^[si]\d/.test(id)) root.ownerDocument.getElementById(id)?.focus();
 }
 function renderPanels() {
-  $("#modal").classList.toggle("on", !!modal);
+  $("#modal").classList.toggle("on", !!modal); renderPair();
   if (modal) fill($("#card"), modal === "gate" ? gateHTML() : panelHTML(false), $("#card")); else { $("#card").innerHTML = ""; $("#card").h = ""; }
   if (pop && !pop.closed) fill(pop.document.body, panelHTML(true), pop.document.documentElement);
 }
@@ -3004,7 +3020,7 @@ const Net = (() => {
     } else {
       r.on("cmd", onCmd, () => {});
       r.on("hello", m => { if (m.guest || standby || !m.data) return; if (!allowed(m.data)) { send("deny", { pid: m.data.pid }); return; } const was = api.phone(); phoneAt = Date.now(); api.push(); if (!was) { renderTip(); renderPanels(); } }, () => {});
-      r.onConnection(c => { if (c) api.push(); if (modal === "gate") renderPanels(); }, () => {});
+      r.onConnection(c => { if (c) api.push(); renderTip(); if (modal === "gate") renderPanels(); }, () => {});
     }
   }
   async function boot() {
@@ -3047,8 +3063,8 @@ function remoteHTML() {
   const head = `<div class="bar"><h2>Host remote</h2><span class="link${up ? " up" : ""}">${up ? "TV connected" : lost ? "TV lost" : "No TV yet"}</span></div>
     <div class="tabs"><button data-act="tab" data-arg="0" aria-pressed="${tab === "play"}">Play</button><button data-act="tab" data-arg="1" aria-pressed="${tab === "setup"}">Set up rounds</button></div>`;
   let body;
-  if (Net.denied) body = `<p><b>Another phone is already the host’s remote.</b> To use this one, press H on the laptop, choose “Connect a different phone”, and scan the new code.</p>`;
-  else if (WEB && !up) body = `<p><b>${lost ? "The TV screen stopped answering." : "Looking for the TV…"}</b> Check that the laptop is awake and online, with the game page still open. This connects by itself.</p><p>If it doesn’t, press H on the laptop and scan the code again.</p>`;
+  if (Net.denied) body = `<p><b>Another phone is already the host’s remote.</b> There can only be one host per game. To switch to this phone, press H on the laptop, choose “Connect a different phone”, and scan the new code.</p>`;
+  else if (WEB && !up) body = `<p><b>${lost ? "The TV screen stopped answering." : "Looking for the TV…"}</b> Check that the laptop is awake and online, with the game page still open. This connects by itself.</p><p>If it doesn’t, press H on the laptop to see the connection.</p>`;
   else if (lost) body = `<p><b>The TV screen stopped answering.</b> Check that the laptop is awake and the game page is still open. This reconnects by itself.</p>`;
   else if (tab === "setup") body = Net.settled ? setupHTML() : `<p>Loading your rounds…</p>`;
   else if (!up) body = `<p><b>Open this same page on the laptop or TV</b>, signed in to the same Claude account. The controls appear here as soon as it does.</p><p>You can set up your rounds now. They will be ready when the TV opens.</p>`;
@@ -3072,11 +3088,12 @@ addEventListener("pagehide", () => { if (pop && !pop.closed) pop.close(); });
 if (REMOTE) document.documentElement.classList.add("remote");
 else {
   for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () => { if (!Snd.live) { Snd.unlock(); setTimeout(renderTip, 300); } }, true);
-  const go = () => { $("#start").classList.remove("on"); Snd.pick(); setTimeout(renderTip, 300); };
+  const go = () => { $("#start").classList.remove("on"); renderTip(); Snd.pick(); setTimeout(renderTip, 300); };
   $("#start").classList.add("on"); $("#startFull").onclick = () => { ACT.full(); go(); }; $("#startPlain").onclick = go;
   $("#takeover").onclick = Net.takeover;
 }
-if (WEB && matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 600) $("#start p").textContent = "This is the TV screen. To make this phone the remote, open this page on the laptop, press H there, and scan the code.";
+if (WEB && matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 600) $("#start p").textContent = "This is the TV screen. To make this phone the remote, open this page on the laptop and scan the code there.";
+else if (WEB) $("#start p").textContent = "Host: scan the code to make your phone the remote, then click Start here so the sound works.";
 else if (!LINKED) $("#start p").textContent = "Host: press H for your private controls before you start.";
 if (WEB) addEventListener("hashchange", () => location.reload());   // a newly scanned code opened in the same tab
 render(); Net.boot();
